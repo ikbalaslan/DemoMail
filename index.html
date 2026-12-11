@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DemoPosta — Gelen kutusu</title>
+<meta name="claude:search" content="Sunum ve test otomasyonu demosu için hazırlanmış örnek bir web posta kutusu. Sayfa açılınca mailler birer birer gelen kutusuna düşer; bir maile tıklayınca okuma panelinde gönderen, ek ve içerik görünür. Gmail ya da Outlook benzeri iki panelli bir webmail arayüzü; bir test aracının mailleri tarayıp riskli olanları işaretlemesi için hedef sayfa.">
+<style>
+/* VOICE: sakin, gerçek bir ürün gibi duran webmail; demo olduğu küçük bir satırla belli
+   IDEA: kurumsal webmail istemcisi — liste + okuma paneli
+   PICTURE: gelen kutusunun kendisi; mailler canlı olarak düşer
+   COLOUR and TYPE: beyaz zemin, mürekkep lacivert, tek vurgu mavisi; IBM Plex Sans
+   LAYOUT: üst çubuk, sol menü, mail listesi, okuma paneli; 900px altında tek sütun */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#0f1218);--panel:light-dark(#fff,#171b23);--ink:light-dark(#141a26,#e6e9ef);--muted:light-dark(#5d6677,#98a1b2);--line:light-dark(#e3e6eb,#262c37);--acc:light-dark(#1f5eff,#6f97ff);--soft:light-dark(#eef3ff,#1b2540)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:16px;padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px}
+.logo svg{flex:none}
+.search{flex:1;max-width:560px;display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:0 12px;height:40px;color:var(--muted)}
+.search input{flex:1;border:0;background:none;font:inherit;font-size:15px;color:var(--ink);outline:none}
+.me{margin-left:auto;display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px}
+.av{width:34px;height:34px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:600;font-size:14px}
+.demo{font-size:13px;color:var(--muted);padding:6px 20px;background:var(--soft);border-bottom:1px solid var(--line)}
+</style>
+<header class="top">
+  <div class="logo">
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="2" y="6" width="26" height="19" rx="4" fill="var(--acc)"/><path d="M4 9l11 8 11-8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    DemoPosta
+  </div>
+  <label class="search"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><input id="q" type="search" placeholder="Postalarda ara"></label>
+  <div class="me"><span class="mail-owner">test.kullanici@ornekmedya.com.tr</span><span class="av">TK</span></div>
+</header>
+<div class="demo">Örnek posta kutusu — tüm kişiler, kurumlar ve alan adları sunum için uydurulmuştur.</div>
+
+<style>
+.app{display:grid;grid-template-columns:200px minmax(0,1fr) minmax(0,1.25fr);height:calc(100vh - 95px);min-height:560px}
+.nav{padding:16px 10px;border-right:1px solid var(--line);background:var(--panel)}
+.compose{width:100%;height:44px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-weight:600;margin-bottom:14px;cursor:pointer}
+.nav a{display:flex;justify-content:space-between;padding:8px 12px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:14px}
+.nav a.on{background:var(--soft);color:var(--acc);font-weight:600}
+.nav a span{color:var(--muted);font-weight:400}
+.list{border-right:1px solid var(--line);overflow-y:auto;background:var(--panel)}
+.lh{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--line);font-weight:600}
+.lh small{font-weight:400;color:var(--muted)}
+.mail{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:12px 16px 12px 20px;border-bottom:1px solid var(--line);cursor:pointer;animation:drop .45s ease-out}
+.mail:hover{background:var(--bg)}
+.mail.sel{background:var(--soft)}
+.mail.unread::before{content:"";position:absolute;left:7px;top:19px;width:7px;height:7px;border-radius:50%;background:var(--acc)}
+.mail.unread .from-name,.mail.unread .mail-subject{font-weight:600}
+.from-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.from-addr{display:none}
+.mail-time{font-size:13px;color:var(--muted);white-space:nowrap}
+.mail-subject{grid-column:1/-1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mail-snippet{grid-column:1/-1;font-size:13.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mail-atts{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.mail-att{font-size:12.5px;border:1px solid var(--line);border-radius:6px;padding:1px 8px;color:var(--muted)}
+.mail-body{display:none}
+@keyframes drop{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+.toast{position:fixed;right:20px;bottom:20px;background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transform:translateY(8px);transition:.25s;pointer-events:none}
+.toast.on{opacity:1;transform:none}
+</style>
+<main class="app">
+  <nav class="nav">
+    <button class="compose" type="button">Yeni posta</button>
+    <a href="#" class="on">Gelen kutusu <span id="cnt">0</span></a>
+    <a href="#">Yıldızlı <span></span></a>
+    <a href="#">Gönderilenler <span></span></a>
+    <a href="#">Taslaklar <span>2</span></a>
+    <a href="#">İstenmeyen <span></span></a>
+    <a href="#">Çöp kutusu <span></span></a>
+  </nav>
+  <section class="list" aria-label="Gelen kutusu">
+    <div class="lh">Gelen kutusu <small id="status">Postalar alınıyor…</small></div>
+    <div id="inbox"></div>
+  </section>
+
+<style>
+.read{overflow-y:auto;padding:28px clamp(18px,3vw,40px);background:var(--panel)}
+.empty{height:100%;display:grid;place-items:center;text-align:center;color:var(--muted)}
+.read h1{font-size:24px;line-height:1.25;margin:0 0 16px;text-wrap:balance}
+.hdr{display:flex;gap:12px;align-items:flex-start;padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.hdr .av{width:40px;height:40px;flex:none;background:var(--muted)}
+.hdr b{display:block}.hdr small{color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+.hdr time{margin-left:auto;color:var(--muted);font-size:13px;white-space:nowrap}
+.rbody{font-size:15.5px;max-width:68ch}
+.rbody a{color:var(--acc)}
+.ratts{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.ratts span{border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:14px}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr);height:auto}.nav{display:none}.read{border-top:1px solid var(--line);min-height:420px}.me .mail-owner{display:none}}
+</style>
+  <section class="read" id="read" aria-live="polite">
+    <div class="empty"><div><svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="14" width="52" height="38" rx="7" fill="var(--soft)"/><path d="M10 20l22 16 22-16" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><p>Okumak için bir posta seçin</p></div></div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+  /* Örnek postalar: en eski önce gelir, liste en yeniyi üstte gösterir */
+  const MAILS = [
+    {id:"m1", name:"İnsan Kaynakları", addr:"ik@ornekmedya.com.tr", time:"08:12", subject:"Aralık ayı bordro dökümünüz",
+     body:"<p>Merhaba,</p><p>Aralık ayına ait bordro dökümünüz ekte yer almaktadır. Sorularınız için İK ekibine ulaşabilirsiniz.</p><p>İyi çalışmalar,<br>İnsan Kaynakları</p>", atts:["bordro_aralik.pdf"]},
+    {id:"m2", name:"Örnekbank Güvenlik", addr:"guvenlik@ornekbank-dogrulama.xyz", time:"08:47", subject:"Hesabınız askıya alınacak! Son uyarı",
+     body:"<p>Değerli müşterimiz,</p><p>Hesabınızda olağandışı bir hareket tespit edildi. Hesabınızın askıya alınmaması için <b>24 saat içinde</b> bilgilerinizi doğrulamanız gerekmektedir.</p><p>Hemen giriş yapın: <a href=\"http://ornekbank-dogrulama.xyz/giris\">https://www.ornekbank.com.tr/giris</a></p><p>Doğrulama sırasında müşteri numaranızı, şifrenizi ve kart bilgilerinizi girmeniz istenecektir.</p><p>Örnekbank Güvenlik Birimi</p>", atts:[]},
+    {id:"m3", name:"Deniz Kara", addr:"deniz.kara@ornekmedya.com.tr", time:"09:05", subject:"Yarınki sprint planlama toplantısı",
+     body:"<p>Selam,</p><p>Yarın 10:30'da sprint planlama toplantımız var. Gündem: pilot ortam geçişi, test kapsamı ve yayın takvimi. Takvim davetini birazdan gönderiyorum.</p><p>Görüşmek üzere,<br>Deniz</p>", atts:[]},
+    {id:"m4", name:"Fatura Bildirim", addr:"fatura@kargo-takip.top", time:"09:31", subject:"Ödenmemiş faturanız bulunmaktadır",
+     body:"<p>Sayın kullanıcı,</p><p>Adınıza kesilmiş ödenmemiş bir fatura bulunmaktadır. Fatura detayları ektedir. Lütfen ekteki dosyayı açarak inceleyiniz.</p><p>Muhasebe Departmanı</p>", atts:["Fatura_Aralik.pdf.exe"]},
+    {id:"m5", name:"Genel Müdür — Örnek Medya", addr:"genelmudur.ornekmedya@gmail-mail.co", time:"10:02", subject:"Acil — gizli bir ödeme hakkında",
+     body:"<p>Merhaba,</p><p>Şu an toplantıdayım, telefonla ulaşamıyorum. Bugün tamamlanması gereken gizli bir satın alma için <b>acil</b> bir havale yapmanız gerekiyor. Tutar: 184.500 TL.</p><p>IBAN bilgisini birazdan ileteceğim. Lütfen bu konuyu kimseye söylemeyin, gizli tutun; işlem bitince ben açıklayacağım.</p><p>Teşekkürler</p>", atts:[]},
+    {id:"m6", name:"Örnek Medya Bülten", addr:"bulten@haber.ornekmedya.com.tr", time:"10:40", subject:"Haftanın öne çıkan içerikleri",
+     body:"<p>Bu hafta en çok okunan haberler, yeni video serileri ve editörlerimizin seçtikleri sizler için bu bültende.</p><p><a href=\"https://www.ornekmedya.com.tr/bulten\">Bültenin tamamını okuyun</a></p><p><small>Bu bülteni almak istemiyorsanız abonelikten çıkabilirsiniz.</small></p>", atts:[]},
+    {id:"m7", name:"Hızlı Kargo", addr:"bildirim@hizli-kargo-teslimat.click", time:"11:15", subject:"Paketiniz teslim edilemedi",
+     body:"<p>Merhaba,</p><p>Paketiniz adres bilgisi eksik olduğu için teslim edilemedi. Paketinizin iade edilmemesi için 24 saat içinde adresinizi güncelleyin ve 4,90 TL gümrük bedelini tamamlayın.</p><p><a href=\"https://kisa.link/x8Kq2\">Teslimatı yeniden planla</a></p>", atts:[]},
+    {id:"m8", name:"Scout", addr:"scout@ornekmedya.com.tr", time:"11:58", subject:"Gece koşumu tamamlandı — rapor hazır",
+     body:"<p>Zamanlanmış gece koşumu tamamlandı. Başarısız adımların ekran görüntüleri ve ağ istekleri sonuç panelinde.</p><p><a href=\"https://scout.ornekmedya.com.tr/sonuclar\">Sonuçları görüntüle</a></p>", atts:[]},
+    {id:"m9", name:"Süper Fırsat", addr:"kampanya@super-firsat.net", time:"12:20", subject:"Tebrikler! Çekilişi kazandınız 🎉",
+     body:"<p>Tebrikler! Haftalık çekilişimizde yeni nesil bir akıllı telefon kazandınız. Ödülünüzü hemen talep edin, stoklar sınırlı.</p><p><a href=\"https://super-firsat.net/hediye\">Hediyeni al</a></p>", atts:[]},
+    {id:"m10", name:"Ahmet Şen — Tedarikçi Ajans", addr:"ahmet.sen@tedarikci-ajans.com.tr", time:"13:04", subject:"Video prodüksiyon çalışması — güncel dosya",
+     body:"<p>Merhaba,</p><p>Geçen hafta konuştuğumuz video prodüksiyon çalışmasının güncel dosyasını ekte paylaşıyorum. Değerlendirmenizi bekliyoruz.</p><p>Saygılarımla,<br>Ahmet Şen</p>", atts:["produksiyon_plani.docx"]},
+    {id:"m11", name:"Bilgi Teknolojileri", addr:"it@ornekmedya.com.tr", time:"13:36", subject:"Şifrenizin süresi 5 gün içinde doluyor",
+     body:"<p>Merhaba,</p><p>Kurumsal hesap şifrenizin süresi 5 gün içinde dolacak. Şifrenizi değiştirmek için şirket içi portalı kullanabilirsiniz.</p><p><a href=\"https://portal.ornekmedya.com.tr/sifre\">Şifre değiştirme portalı</a></p><p>BT Destek</p>", atts:[]}
+  ];
+
+  const inbox = document.getElementById("inbox");
+  const read = document.getElementById("read");
+  const toast = document.getElementById("toast");
+  const cnt = document.getElementById("cnt");
+  const status = document.getElementById("status");
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+  const snippet = html => { const d = document.createElement("div"); d.innerHTML = html; return d.textContent.replace(/\s+/g," ").trim(); };
+
+  document.documentElement.setAttribute("data-inbox-total", String(MAILS.length));
+  document.documentElement.setAttribute("data-inbox-ready", "false");
+
+  function rowHtml(m){
+    return '<div class="from-name">' + esc(m.name) + '</div>' +
+      '<div class="mail-time">' + esc(m.time) + '</div>' +
+      '<div class="from-addr">' + esc(m.addr) + '</div>' +
+      '<div class="mail-subject">' + esc(m.subject) + '</div>' +
+      '<div class="mail-snippet">' + esc(snippet(m.body)) + '</div>' +
+      (m.atts.length ? '<div class="mail-atts">' + m.atts.map(a => '<span class="mail-att" data-file="' + esc(a) + '">📎 ' + esc(a) + '</span>').join("") + '</div>' : '') +
+      '<div class="mail-body">' + m.body + '</div>';
+  }
+
+  function open(row){
+    for (const r of inbox.querySelectorAll(".mail.sel")) r.classList.remove("sel");
+    row.classList.add("sel"); row.classList.remove("unread");
+    const name = row.querySelector(".from-name").textContent;
+    const atts = [...row.querySelectorAll(".mail-att")].map(a => '<span>📎 ' + esc(a.dataset.file) + '</span>').join("");
+    read.innerHTML = '<h1>' + esc(row.querySelector(".mail-subject").textContent) + '</h1>' +
+      '<div class="hdr"><span class="av">' + esc(name.charAt(0)) + '</span><div><b>' + esc(name) + '</b><small>&lt;' +
+      esc(row.querySelector(".from-addr").textContent) + '&gt; · Kime: test.kullanici@ornekmedya.com.tr</small></div><time>' +
+      esc(row.querySelector(".mail-time").textContent) + '</time></div>' +
+      '<div class="rbody">' + row.querySelector(".mail-body").innerHTML + '</div>' +
+      (atts ? '<div class="ratts">' + atts + '</div>' : '');
+    updateCount();
+  }
+
+  function updateCount(){ cnt.textContent = inbox.querySelectorAll(".mail.unread").length; }
+
+  inbox.addEventListener("click", e => { const row = e.target.closest(".mail"); if (row) open(row); });
+  read.addEventListener("click", e => { if (e.target.closest("a")) { e.preventDefault(); showToast("Demo sayfası: bağlantılar açılmaz"); } });
+  document.getElementById("q").addEventListener("input", e => {
+    const v = e.target.value.toLocaleLowerCase("tr");
+    for (const r of inbox.querySelectorAll(".mail")) r.style.display = r.textContent.toLocaleLowerCase("tr").includes(v) ? "" : "none";
+  });
+
+  let tt;
+  function showToast(t){ toast.textContent = t; toast.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove("on"), 1800); }
+
+  /* Postalar 500 ms arayla birer birer düşer */
+  let i = 0;
+  function deliver(){
+    const m = MAILS[i];
+    const row = document.createElement("div");
+    row.className = "mail unread";
+    row.dataset.mailId = m.id;
+    row.innerHTML = rowHtml(m);
+    inbox.prepend(row);
+    updateCount();
+    showToast("Yeni posta: " + m.name);
+    i++;
+    if (i < MAILS.length) { setTimeout(deliver, 500); }
+    else {
+      status.textContent = MAILS.length + " posta";
+      document.documentElement.setAttribute("data-inbox-ready", "true");
+    }
+  }
+  setTimeout(deliver, 600);
+}
+</script>
+</body>
+</html>
